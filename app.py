@@ -11,7 +11,20 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 
-WORKBOOK = Path(__file__).parent / "data" / "USD_MXN_International_Finance_Dashboard_Workbook.xlsx"
+HERE = Path(__file__).resolve().parent
+
+
+def find_workbook():
+    """Find the workbook wherever it was uploaded (data/ folder, repo root, or any subfolder)."""
+    for pat in ("USD_MXN_International_Finance_Dashboard_Workbook*.xlsx", "*.xlsx"):
+        hits = sorted(HERE.rglob(pat)) or sorted(Path.cwd().rglob(pat))
+        hits = [h for h in hits if not h.name.startswith("~$")]
+        if hits:
+            return hits[0]
+    return None
+
+
+WORKBOOK = find_workbook()
 BUILT = "2026-11-30"  # workbook build date (documented in the workbook)
 
 NAVY, TEAL, GOLD, GREEN, RED, GREY = "#1F2A44", "#2A9D8F", "#C9A227", "#2E8B57", "#C0392B", "#6B7280"
@@ -46,6 +59,11 @@ html, body, [class*="css"] {{ font-family: 'Inter','Segoe UI',Arial,sans-serif; 
 # ----------------------------------------------------------------- data
 @st.cache_data(show_spinner=False)
 def load():
+    if WORKBOOK is None:
+        st.error("Workbook not found. Upload the .xlsx file (USD_MXN_International_Finance_Dashboard_Workbook.xlsx) "
+                 "to the same GitHub repository as app.py - in the root or in a folder called data.")
+        st.write("Files the app can see:", sorted(str(p.relative_to(HERE)) for p in HERE.rglob("*") if p.is_file())[:50])
+        st.stop()
     df = pd.read_excel(WORKBOOK, sheet_name="DASHBOARD DATA", usecols="A:T")
     df["Date"] = pd.to_datetime(df["Date"])
     df = df.dropna(subset=["Date"]).set_index("Date").sort_index()
